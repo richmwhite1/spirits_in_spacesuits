@@ -428,6 +428,41 @@ h2 {
   font-family: var(--sans); text-decoration: none; display: inline-block;
 }
 a.source-chip:hover { border-color: var(--border-mid); color: var(--gold-dim); }
+button.source-chip { background: transparent; cursor: pointer; }
+button.source-chip:hover { border-color: var(--border-mid); color: var(--gold-dim); }
+.source-cite { display: inline-flex; }
+.source-cite .source-chip-watch { border-left: none; padding-left: .55rem; padding-right: .55rem; }
+
+/* Passage behind a citation */
+.passage-meta {
+  font-size: .62rem; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--gold-dim); font-family: var(--sans); margin-top: .5rem;
+}
+.passage-ctx { color: var(--faint); }
+.passage-quote mark {
+  background: rgba(200,150,62,.09); color: var(--cream); padding: 0 .1em;
+}
+.passage-quote .passage-exact {
+  background: rgba(200,150,62,.28); color: var(--cream);
+  box-shadow: inset 0 -1px 0 var(--border-strong);
+}
+.passage-actions {
+  display: flex; flex-wrap: wrap; gap: .6rem; align-items: center;
+  padding: 1.25rem 2rem; border-top: 1px solid var(--border);
+}
+.passage-btn {
+  padding: .45rem .9rem; border: 1px solid var(--border-mid); background: transparent;
+  color: var(--cream-dim); font-family: var(--sans); font-size: .7rem;
+  letter-spacing: .1em; text-transform: uppercase; cursor: pointer; text-decoration: none;
+}
+.passage-btn:hover { border-color: var(--gold); color: var(--gold); }
+.passage-note { font-size: .65rem; color: var(--muted); font-family: var(--sans); font-style: italic; }
+@media (max-width: 960px) {
+  .passage-actions { padding: 1rem 1.5rem; }
+  /* the body is flex:1 with overflow, so it needs min-height:0 to shrink and keep
+     the action row on screen inside the modal's 92vh */
+  #passageModal .story-modal-body { min-height: 0; }
+}
 
 /* Related videos after answer */
 .msg-related { margin-top: .75rem; }
@@ -2372,6 +2407,21 @@ footer {
   </div>
 </div>
 
+<!-- PASSAGE MODAL — the source text behind an Ask Seán citation -->
+<div class="story-modal-overlay" id="passageModal" onclick="closePassage(event)" style="z-index:650;">
+  <div class="story-modal">
+    <div class="story-modal-header">
+      <div>
+        <div class="story-modal-title" id="passageTitle"></div>
+        <div class="passage-meta" id="passageMeta"></div>
+      </div>
+      <button class="modal-close" onclick="closePassageDirect()">✕</button>
+    </div>
+    <div class="story-modal-body" id="passageBody"></div>
+    <div class="passage-actions" id="passageActions"></div>
+  </div>
+</div>
+
 <script>
 /* ══════════════════════════════════════
    DATA (loaded from API)
@@ -2490,11 +2540,23 @@ function appendSeanMessage(answer, sources, relatedVideos) {
               ? s.videoId
               : `https://www.youtube.com/watch?v=${s.videoId}`)
           : null;
-        const label = `${escapeHtml(s.title)}${s.date ? ` · ${s.date}` : ''} ↗`;
         const isExternal = url && !url.startsWith('/') && !url.startsWith('#');
+        const label = `${escapeHtml(s.title || 'Untitled')}${s.date ? ` · ${s.date}` : ''}`;
+
+        // With a chunk id the citation can open the passage it came from, with the
+        // video beside it. Answers cached before chunk ids existed fall back to a link.
+        if (s.chunkId) {
+          // Only transcripts have a video. Essays carry a section link in videoId,
+          // and the passage itself offers the full essay instead.
+          const isVideo = s.type === 'transcript' && /^[A-Za-z0-9_-]{11}$/.test(s.videoId || '');
+          const watch = isVideo
+            ? `<a class="source-chip source-chip-watch" href="${url}" target="_blank" rel="noopener">Watch ↗</a>`
+            : '';
+          return `<span class="source-cite"><button class="source-chip" onclick="openPassage(${s.chunkId}, this)">${label}</button>${watch}</span>`;
+        }
         return url
-          ? `<a class="source-chip" href="${url}"${isExternal ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`
-          : `<span class="source-chip">${escapeHtml(s.title)}${s.date ? ` · ${s.date}` : ''}</span>`;
+          ? `<a class="source-chip" href="${url}"${isExternal ? ' target="_blank" rel="noopener"' : ''}>${label} ↗</a>`
+          : `<span class="source-chip">${label}</span>`;
       }).join('')}
     </div>` : '';
 
@@ -2713,6 +2775,129 @@ function openStory(id) {
 }
 function closeModal(e) { if (e.target === document.getElementById('storyModal')) closeModalDirect(); }
 function closeModalDirect() { document.getElementById('storyModal').classList.remove('open'); document.body.style.overflow = ''; }
+
+/* ══════════════════════════════════════
+   THE PASSAGE BEHIND A CITATION
+   Opens the cited chunk with a chunk of context either side, the quote marked,
+   and — for transcripts — an estimated point in the video.
+══════════════════════════════════════ */
+let passageData = null;
+
+async function openPassage(chunkId, btn) {
+  const body    = document.getElementById('passageBody');
+  const actions = document.getElementById('passageActions');
+  // The answer this chip belongs to, used to tighten the highlight onto its quote
+  const answer = btn && btn.closest('.msg-bubble-sean') ? btn.closest('.msg-bubble-sean').innerText : '';
+
+  document.getElementById('passageTitle').textContent = 'One moment…';
+  document.getElementById('passageMeta').textContent = '';
+  body.innerHTML = '<p class="passage-ctx">Fetching the passage…</p>';
+  actions.innerHTML = '';
+  document.getElementById('passageModal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  try {
+    const res = await fetch(`/api/passage?chunk=${encodeURIComponent(chunkId)}`);
+    if (!res.ok) throw new Error('passage ' + res.status);
+    passageData = await res.json();
+    renderPassage(passageData, answer);
+  } catch {
+    document.getElementById('passageTitle').textContent = 'Passage unavailable';
+    body.innerHTML = '<p>That passage could not be loaded just now. Please try again in a moment.</p>';
+  }
+}
+
+function renderPassage(d, answer) {
+  document.getElementById('passageTitle').textContent = d.title || 'Untitled';
+  document.getElementById('passageMeta').textContent =
+    [d.date, `passage ${(d.chunkIndex || 0) + 1} of ${d.totalChunks}`].filter(Boolean).join(' · ');
+
+  const ctx = arr => (arr || []).map(t => `<p>${escapeHtml(t)}</p>`).join('');
+  const quote = (d.quote || []).map(t => `<p><mark>${tightenHighlight(escapeHtml(t), answer)}</mark></p>`).join('');
+
+  document.getElementById('passageBody').innerHTML =
+    `<div class="passage-ctx">${ctx(d.before)}</div>` +
+    `<div class="passage-quote">${quote}</div>` +
+    `<div class="passage-ctx">${ctx(d.after)}</div>`;
+
+  const actions = [];
+  if (d.videoUrl) {
+    actions.push(`<a class="passage-btn" href="${d.videoUrl}" target="_blank" rel="noopener">${
+      d.approxLabel ? `Watch at ${escapeHtml(d.approxLabel)}` : 'Watch'} ↗</a>`);
+  }
+  actions.push('<button class="passage-btn" onclick="copyPassageQuote(this)">Copy quote</button>');
+  if (d.storyId) {
+    actions.push(`<button class="passage-btn" onclick="openStoryFromPassage('${escapeHtml(d.storyId)}')">Read the full essay →</button>`);
+  }
+  if (d.approxLabel) {
+    actions.push('<span class="passage-note">Video time is estimated from the transcript.</span>');
+  }
+  document.getElementById('passageActions').innerHTML = actions.join('');
+
+  // Open on the quote rather than at the top of the context
+  const scroller = document.querySelector('#passageModal .story-modal-body');
+  const focus = document.querySelector('#passageBody .passage-exact') || document.querySelector('#passageBody mark');
+  scroller.scrollTop = 0;
+  if (focus) {
+    const delta = focus.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    scroller.scrollTop = Math.max(0, delta - 80);
+  }
+}
+
+// If the answer quoted Seán directly and that run of words is in this passage,
+// mark the exact sentence inside the wider highlight. Silent no-op otherwise.
+function tightenHighlight(escaped, answer) {
+  if (!answer) return escaped;
+  const quoted = answer.match(/[“"]([^”"]{24,400})[”"]/g) || [];
+  let out = escaped;
+  for (const raw of quoted) {
+    const phrase = raw.slice(1, -1).trim();
+    if (phrase.split(/\s+/).length < 6) continue;
+    const needle = escapeHtml(phrase);
+    if (out.includes(needle) && !out.includes(`passage-exact">${needle}`)) {
+      out = out.replace(needle, `<span class="passage-exact">${needle}</span>`);
+    }
+  }
+  return out;
+}
+
+function copyPassageQuote(btn) {
+  if (!passageData) return;
+  const d = passageData;
+  const attribution = [d.title, d.date].filter(Boolean).join(', ');
+  const when = d.approxLabel ? ` (${d.approxLabel})` : '';
+  const link = d.videoUrl ? `\n${d.videoUrl}` : '';
+  const text = `“${(d.quote || []).join('\n\n')}”\n\n— Fr. Seán Ó'Laoire, ${attribution}${when}${link}`;
+
+  const done = () => {
+    const was = btn.textContent;
+    btn.textContent = 'Copied';
+    setTimeout(() => { btn.textContent = was; }, 1600);
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
+}
+
+// Cited essays usually also live in the stories table, which already has a reader
+async function openStoryFromPassage(id) {
+  try {
+    const res = await fetch(`/api/stories?id=${encodeURIComponent(id)}`);
+    const story = (await res.json()).story;
+    if (!story) return;
+    closePassageDirect();
+    document.getElementById('storyModalTitle').textContent = story.title || '';
+    document.getElementById('storyModalBody').innerHTML = story.body
+      ? sanitizeHtml(story.body)
+      : `<p>${escapeHtml(story.excerpt || '')}</p>`;
+    document.getElementById('storyModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  } catch { /* leave the passage open */ }
+}
+
+function closePassage(e) { if (e.target === document.getElementById('passageModal')) closePassageDirect(); }
+function closePassageDirect() {
+  document.getElementById('passageModal').classList.remove('open');
+  document.body.style.overflow = '';
+}
 
 /* ══════════════════════════════════════
    MODELS - API-driven
@@ -3099,7 +3284,7 @@ function closeVideoModalDirect() {
   document.getElementById('videoModal').classList.remove('open');
   document.body.style.overflow = '';
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeVideoModalDirect(); closeModalDirect(); closeImgLightbox(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeVideoModalDirect(); closeModalDirect(); closePassageDirect(); closeImgLightbox(); } });
 
 /* ══════════════════════════════════════
    GLOSSARY

@@ -107,7 +107,12 @@ export default async function handler(req, ctx) {
         .eq('question_hash', questionHash)
         .maybeSingle();
 
-      if (cached && Date.now() - new Date(cached.created_at).getTime() < ASK_CACHE_TTL_MS) {
+      // Answers cached before citations carried chunk ids can't open their passages,
+      // so treat those as a miss rather than serving dead chips for the rest of the TTL.
+      const cachedSources = cached?.response?.sources;
+      const citable = !cachedSources?.length || cachedSources.every(s => s.chunkId);
+
+      if (cached && citable && Date.now() - new Date(cached.created_at).getTime() < ASK_CACHE_TTL_MS) {
         // Fire-and-forget hit-count bump (don't await — keeps response fast)
         supabase
           .from('ask_cache')
@@ -211,6 +216,7 @@ export default async function handler(req, ctx) {
         date: c.source_date,
         type: c.source_type,
         videoId: c.source_id || null,
+        chunkId: c.id,            // lets the UI open the passage behind the citation
         similarity: Math.round(c.similarity * 100)
       }));
 
