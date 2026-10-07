@@ -12,7 +12,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { embedBatch } from '../../lib/embed.js';
-import { cleanTranscript, chunkText } from '../../lib/parse.js';
+import { cleanTranscript, chunkText, cleanSourceTitle, stripIngestHeader } from '../../lib/parse.js';
 
 function auth(req) {
   return req.headers.get('x-admin-secret') === process.env.ADMIN_SECRET;
@@ -33,7 +33,11 @@ export default async function handler(req) {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), { status: 400 });
   }
 
-  const { text, title, sourceType, sourceId, sourceDate } = body;
+  const { text, sourceType, sourceId } = body;
+
+  // Tidy the filename-derived title and recover a date hidden in it, so new batches
+  // don't recreate the noise cleaned up in 20261008_corpus_metadata_cleanup.sql
+  const { title, date: sourceDate } = cleanSourceTitle(body.title, body.sourceDate);
 
   if (!text || typeof text !== 'string' || text.trim().length < 50) {
     return new Response(JSON.stringify({ error: 'text is required (min 50 chars)' }), { status: 400 });
@@ -67,8 +71,10 @@ export default async function handler(req) {
     }), { status: 409 });
   }
 
-  // Clean and chunk
-  const cleaned = cleanTranscript(text);
+  // Clean and chunk. stripIngestHeader drops the "URL date title" line these source
+  // documents open with — it is already captured in the columns, and left in place it
+  // ends up quoted back at the reader as the first words of the piece.
+  const cleaned = stripIngestHeader(cleanTranscript(text), title);
   const chunks  = chunkText(cleaned, CHUNK_SIZE, OVERLAP);
 
   if (chunks.length === 0) {
