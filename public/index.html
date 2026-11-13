@@ -269,6 +269,12 @@ h2 {
 }
 .liturgy-doc[open] > summary::after { content: '−'; }
 .liturgy-doc summary:hover { color: var(--gold-pale); background: rgba(200,150,62,.04); }
+.liturgy-dl {
+  margin-left: auto; padding: .3rem .65rem; flex-shrink: 0;
+  border: 1px solid var(--border-mid); color: var(--gold-dim); text-decoration: none;
+  font-size: .62rem; letter-spacing: .14em; transition: color .2s, border-color .2s;
+}
+.liturgy-dl:hover, .liturgy-dl:focus-visible { color: var(--gold); border-color: var(--gold); }
 .liturgy-text {
   padding: 2rem 1.5rem; max-height: 560px; overflow-y: auto;
   font-family: var(--serif); font-size: 1rem; line-height: 1.9;
@@ -457,6 +463,8 @@ button.source-chip:hover { border-color: var(--border-mid); color: var(--gold-di
 }
 .passage-btn:hover { border-color: var(--gold); color: var(--gold); }
 .passage-note { font-size: .65rem; color: var(--muted); font-family: var(--sans); font-style: italic; }
+.passage-btn-dl { margin-left: auto; border-color: var(--border-strong); color: var(--gold-pale); }
+.passage-btn:disabled { cursor: progress; opacity: .7; }
 @media (max-width: 960px) {
   .passage-actions { padding: 1rem 1.5rem; }
   /* the body is flex:1 with overflow, so it needs min-height:0 to shrink and keep
@@ -1397,8 +1405,8 @@ footer {
         <h3 class="liturgy-video-title">Eucharistic Prayer of the Cosmos</h3>
         <div class="liturgy-docs">
 
-          <details class="liturgy-doc">
-            <summary>A Liturgy Celebrating Christ Consciousness</summary>
+          <details class="liturgy-doc" data-pdf="liturgy-celebrating-christ-consciousness.pdf">
+            <summary>A Liturgy Celebrating Christ Consciousness<a class="liturgy-dl" href="/downloads/liturgy-celebrating-christ-consciousness.pdf" download aria-label="Download A Liturgy Celebrating Christ Consciousness as a PDF">PDF<span aria-hidden="true"> ↓</span></a></summary>
             <div class="liturgy-text">
               <p class="lit-intro">This booklet contains a revision of the mass which I have written as a result of the questionnaire, community meetings and homilies dealing with the topic of bringing our liturgy and our theology into alignment with each other. In doing this, I have tried to combine elegance and tradition, and to prune bad theology and bad psychology. I wanted to create a liturgy that celebrates 13 billion years of God's love affair with the entire universe, and not simply a sectarian, anthropocentric ritual that focuses only on human frailty. The Eucharistic Prayer of the Cosmos, which is the core of the liturgy, seeks to portray this in poetic metaphors.<br><em> - Seán Ó'Laoire, Tír na nÓg, December 26, 2008</em></p>
               <p class="lit-note">P = Priest/Presider · C = Community/Congregation · A = All</p>
@@ -1628,8 +1636,8 @@ footer {
             </div>
           </details>
 
-          <details class="liturgy-doc">
-            <summary>The Eucharistic Prayer of the Cosmos</summary>
+          <details class="liturgy-doc" data-pdf="eucharistic-prayer-of-the-cosmos.pdf">
+            <summary>The Eucharistic Prayer of the Cosmos<a class="liturgy-dl" href="/downloads/eucharistic-prayer-of-the-cosmos.pdf" download aria-label="Download The Eucharistic Prayer of the Cosmos as a PDF">PDF<span aria-hidden="true"> ↓</span></a></summary>
             <div class="liturgy-text">
               <p class="lit-intro">The Eucharistic Prayer of the Cosmos - the cosmic heart of Seán's liturgy, offered as a standalone text for contemplation and celebration.<br><em> - Seán Ó'Laoire, Copyright © 2007. All rights reserved.</em></p>
               <p class="lit-note">P = Priest/Presider · C = Community/Congregation · A = All</p>
@@ -1699,8 +1707,8 @@ footer {
         <h3 class="liturgy-video-title">Children's Liturgy</h3>
         <div class="liturgy-docs">
 
-          <details class="liturgy-doc">
-            <summary>A Cosmic Mass for Children</summary>
+          <details class="liturgy-doc" data-pdf="cosmic-mass-for-children.pdf">
+            <summary>A Cosmic Mass for Children<a class="liturgy-dl" href="/downloads/cosmic-mass-for-children.pdf" download aria-label="Download A Cosmic Mass for Children as a PDF">PDF<span aria-hidden="true"> ↓</span></a></summary>
             <div class="liturgy-text">
               <p class="lit-intro">This booklet is a preliminary attempt to create a Eucharist that is suitable for children. I am trying to teach mystical theology in a way that engages both their great imaginations and their personal experiences. Its emphasis is on a cosmic spirituality where all of God's creatures are beloved and which builds upon and further encourages children's innate love of all life forms.<br><em> - Seán Ó'Laoire, Tír na nÓg, September 1, 2010</em></p>
               <p class="lit-note">R = Reader · C = Children · E = Everybody</p>
@@ -1819,8 +1827,8 @@ footer {
             </div>
           </details>
 
-          <details class="liturgy-doc">
-            <summary>Eucharistic Prayer for Children</summary>
+          <details class="liturgy-doc" data-pdf="eucharistic-prayer-for-children.pdf">
+            <summary>Eucharistic Prayer for Children<a class="liturgy-dl" href="/downloads/eucharistic-prayer-for-children.pdf" download aria-label="Download Eucharistic Prayer for Children as a PDF">PDF<span aria-hidden="true"> ↓</span></a></summary>
             <div class="liturgy-text">
               <p class="lit-intro">The Eucharistic Prayer of the Children's Cosmic Mass - offered as a standalone text for celebration and contemplation. The prayer invites children into the wonder of creation as a doorway to the sacred.<br><em> - Seán Ó'Laoire, Copyright © 2010. All rights reserved.</em></p>
               <p class="lit-note">R = Reader (one of the children or Seán) · C = Children · E = Everybody</p>
@@ -2832,6 +2840,9 @@ function renderPassage(d, answer) {
   if (d.approxLabel) {
     actions.push('<span class="passage-note">Video time is estimated from the transcript.</span>');
   }
+  if (d.sourceType === 'transcript') {
+    actions.push(`<button class="passage-btn passage-btn-dl" onclick="downloadTranscriptPdf(this)">Download full transcript · PDF</button>`);
+  }
   document.getElementById('passageActions').innerHTML = actions.join('');
 
   // Open on the quote rather than at the top of the context
@@ -2875,6 +2886,33 @@ function copyPassageQuote(btn) {
     setTimeout(() => { btn.textContent = was; }, 1600);
   };
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
+}
+
+// The whole lecture, typeset server-side. Fetched rather than linked so the button can
+// say it is working — a long talk takes a moment to build on its first request.
+async function downloadTranscriptPdf(btn) {
+  if (!passageData || btn.disabled) return;
+  const url = `/api/transcript-pdf?chunk=${encodeURIComponent(passageData.chunkId)}`;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Preparing PDF…';
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('transcript-pdf ' + res.status);
+    const blob = await res.blob();
+    const name = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'transcript.pdf';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    btn.textContent = 'Downloaded';
+  } catch {
+    btn.textContent = 'Couldn’t prepare the PDF — try again';
+  }
+  setTimeout(() => { btn.textContent = label; btn.disabled = false; }, 2400);
 }
 
 // Cited essays usually also live in the stories table, which already has a reader

@@ -48,6 +48,10 @@
     "api/admin/**/*.js": {
       "maxDuration": 30
     },
+    "api/transcript-pdf.js": {
+      "maxDuration": 30,
+      "includeFiles": "lib/fonts/**"
+    },
     "api/**/*.js": {
       "maxDuration": 10
     }
