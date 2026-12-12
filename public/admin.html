@@ -3315,7 +3315,7 @@ function renderPodcastsTable(items) {
     return `<tr>
       <td style="color:var(--muted);font-size:.75rem;">${esc(date)}</td>
       <td style="color:var(--cream-d);">${esc(p.host || '')}</td>
-      <td>${esc(p.title || '')}</td>
+      <td>${p.youtube_url ? `<a href="${esc(p.youtube_url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline dotted;">${esc(p.title || '')}</a>` : esc(p.title || '')}</td>
       <td>
         <button class="btn btn-sm" onclick="editPodcast('${esc(p.id)}')" style="margin-right:.4rem;">Edit</button>
         <button class="btn btn-sm btn-danger" onclick="confirmPodcastDelete('${esc(p.id)}','${esc(jsq(p.title))}')">Delete</button>
