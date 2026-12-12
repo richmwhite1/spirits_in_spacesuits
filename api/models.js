@@ -32,7 +32,7 @@ export default async function handler(req) {
     if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: JSON_HEADERS });
 
     return new Response(JSON.stringify({ models: data ?? [] }), {
-      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' }
+      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=604800' }
     });
   }
 
@@ -75,6 +75,7 @@ export default async function handler(req) {
       return new Response(JSON.stringify({ error: 'Invalid JSON' }), { status: 400, headers: JSON_HEADERS });
     }
     const { num, title, subtitle, description, image_url, video_id, video_title, keys, sort_order } = body;
+    if (!title?.trim()) return new Response(JSON.stringify({ error: 'title is required' }), { status: 400, headers: JSON_HEADERS });
     const { data, error } = await supabase
       .from('models')
       .update({

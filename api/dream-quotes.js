@@ -72,7 +72,7 @@ export default async function handler(req) {
     if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: JSON_HEADERS });
 
     return new Response(JSON.stringify({ quotes: data ?? [], total: count ?? 0 }), {
-      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' }
+      headers: { ...JSON_HEADERS, 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=604800' }
     });
   }
 
@@ -106,6 +106,7 @@ export default async function handler(req) {
       return new Response(JSON.stringify({ error: 'Invalid JSON' }), { status: 400, headers: JSON_HEADERS });
     }
     const { quote, sort_order } = body;
+    if (!quote?.trim()) return new Response(JSON.stringify({ error: 'quote is required' }), { status: 400, headers: JSON_HEADERS });
     const { data, error } = await supabase
       .from('dream_quotes')
       .update({ quote: quote?.trim(), sort_order: Math.max(0, Math.min(9999, parseInt(sort_order) || 0)) })

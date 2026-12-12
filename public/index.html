@@ -3804,13 +3804,38 @@ function renderPodcastGrid(list) {
     `Showing ${list.length} of ${allPodcasts.length} appearances`;
 }
 
+// Forgiving search: accents and punctuation are ignored, and each word may be off by a
+// letter or two, so "Bhudda" finds "Buddha" and "Sean Olaoire" finds "Seán Ó Laoire".
+function normSearch(s) {
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return row[b.length];
+}
+function fuzzyMatch(text, query) {
+  const t = normSearch(text), q = normSearch(query);
+  if (!q || t.includes(q) || t.replace(/ /g, '').includes(q.replace(/ /g, ''))) return true;
+  const words = t.split(' ');
+  return q.split(' ').every(qw => {
+    if (t.includes(qw)) return true;
+    const max = qw.length >= 6 ? 2 : qw.length >= 4 ? 1 : 0;
+    return max > 0 && words.some(w => Math.abs(w.length - qw.length) <= max && editDistance(qw, w) <= max);
+  });
+}
+
 function filterPodcasts(val) {
-  const q = val.trim().toLowerCase();
+  const q = val.trim();
   if (!q) { renderPodcastGrid(allPodcasts); return; }
-  const matches = allPodcasts.filter(p =>
-    (p.title && p.title.toLowerCase().includes(q)) ||
-    (p.host && p.host.toLowerCase().includes(q))
-  );
+  const matches = allPodcasts.filter(p => fuzzyMatch(`${p.title || ''} ${p.host || ''}`, q));
   document.getElementById('podcastGrid').innerHTML =
     matches.map(p => podcastCardHtml(p, allPodcasts.indexOf(p))).join('');
   document.getElementById('podcastCount').textContent = matches.length

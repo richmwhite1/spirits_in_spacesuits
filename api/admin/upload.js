@@ -102,6 +102,10 @@ export default async function handler(req) {
     }
   }
 
+  // Cached Ask Seán answers (kept 7 days) were written before this material existed —
+  // drop them so the next question can draw on it.
+  await supabase.from('ask_cache').delete().not('question_hash', 'is', null);
+
   return new Response(JSON.stringify({ ok: true, title, chunks: chunks.length, sourceType }), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }

@@ -755,7 +755,7 @@ nav.sidenav { padding: 1rem 0; flex: 1; }
       <div class="page-header">
         <div class="page-header-text">
           <h1 class="page-title">Books</h1>
-          <p class="page-lead">Manage the books displayed on the website. Add a new book when one is published, or update details of an existing book. Changes appear on the site immediately.</p>
+          <p class="page-lead">Manage the books displayed on the website. Add a new book when one is published, or update details of an existing book. Changes appear on the site within minutes.</p>
         </div>
         <button class="btn btn-green" onclick="openBookModal()">+ Add Book</button>
       </div>
@@ -774,7 +774,7 @@ nav.sidenav { padding: 1rem 0; flex: 1; }
       <div class="page-header">
         <div class="page-header-text">
           <h1 class="page-title">Glossary</h1>
-          <p class="page-lead">Seán's personal definitions — words stripped of cultural assumption and returned to their roots. Add new terms or update existing ones. Changes appear on the site immediately.</p>
+          <p class="page-lead">Seán's personal definitions — words stripped of cultural assumption and returned to their roots. Add new terms or update existing ones. Changes appear on the site within minutes.</p>
         </div>
         <button class="btn btn-green" onclick="openGlossaryModal()">+ Add Term</button>
       </div>
@@ -817,7 +817,7 @@ nav.sidenav { padding: 1rem 0; flex: 1; }
       <div class="page-header">
         <div class="page-header-text">
           <h1 class="page-title">Podcast Appearances</h1>
-          <p class="page-lead">Any video of Seán's that lives on <strong>someone else's</strong> YouTube channel — podcasts, interviews, guest talks. His own channel feeds the "Latest from Seán" section automatically, so nothing from it needs adding anywhere. Paste the YouTube link and a few details; the appearance shows up on the website within minutes.</p>
+          <p class="page-lead">Any video of Seán's that lives on <strong>someone else's</strong> YouTube channel — podcasts, interviews, guest talks. His own channel feeds the "Latest from Seán" section automatically, so nothing from it needs adding anywhere. Paste the YouTube link and a few details; the appearance shows up on the website within minutes, first in the list — newest additions always lead.</p>
         </div>
         <button class="btn btn-green" onclick="openPodcastModal()">+ Add Podcast</button>
       </div>
@@ -3279,13 +3279,38 @@ function formatSecondsToDuration(secs) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+// Forgiving search: accents and punctuation are ignored, and each word may be off by a
+// letter or two, so "Bhudda" finds "Buddha" and "Sean Olaoire" finds "Seán Ó Laoire".
+function normSearch(s) {
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function editDistance(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = row[0]; row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return row[b.length];
+}
+function fuzzyMatch(text, query) {
+  const t = normSearch(text), q = normSearch(query);
+  if (!q || t.includes(q) || t.replace(/ /g, '').includes(q.replace(/ /g, ''))) return true;
+  const words = t.split(' ');
+  return q.split(' ').every(qw => {
+    if (t.includes(qw)) return true;
+    const max = qw.length >= 6 ? 2 : qw.length >= 4 ? 1 : 0;
+    return max > 0 && words.some(w => Math.abs(w.length - qw.length) <= max && editDistance(qw, w) <= max);
+  });
+}
+
 function _podcastsFilter(val) {
-  const q = (val || '').trim().toLowerCase();
+  const q = (val || '').trim();
   if (!q) return _podcastsAll;
-  return _podcastsAll.filter(p =>
-    (p.host && p.host.toLowerCase().includes(q)) ||
-    (p.title && p.title.toLowerCase().includes(q))
-  );
+  return _podcastsAll.filter(p => fuzzyMatch(`${p.title || ''} ${p.host || ''}`, q));
 }
 
 async function loadPodcasts() {
@@ -3295,7 +3320,7 @@ async function loadPodcasts() {
     const res = await fetch('/api/podcasts?_=' + Date.now());
     const data = await res.json();
     _podcastsAll = data.podcasts || [];
-    renderPodcastsTable(_podcastsAll);
+    renderPodcastsTable(_podcastsFilter(document.getElementById('podcastSearch').value));
   } catch { document.getElementById('podcastsLoading').textContent = 'Failed to load. Check your connection.'; }
 }
 

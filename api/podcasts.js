@@ -1,7 +1,7 @@
 // /api/podcasts.js — CRUD for Seán's guest appearances on other people's shows
 // These are external podcasts/interviews (not his own YouTube channel feed, which
 // is served by /api/videos). Admin-managed via the admin panel; publicly listed.
-// GET             → public list, newest first
+// GET             → public list, most recently added first (ties: newest aired)
 // POST            → admin: create podcast
 // PUT  ?id=UUID   → admin: update podcast
 // DELETE ?id=UUID → admin: delete podcast
@@ -48,8 +48,8 @@ export default async function handler(req) {
     const { data, error } = await supabase
       .from('podcasts')
       .select('*')
-      .order('aired_date', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .order('aired_date', { ascending: false, nullsFirst: false });
     if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: JSON_HEADERS });
     return new Response(JSON.stringify({ podcasts: data ?? [] }), {
       headers: { ...JSON_HEADERS, 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=604800' }

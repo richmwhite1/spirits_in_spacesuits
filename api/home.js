@@ -61,8 +61,8 @@ export default async function handler(req) {
       .select('id, name, location, message, created_at')
       .eq('approved', true).order('created_at', { ascending: false })).data ?? [],
     podcasts: async () => (await supabase.from('podcasts').select('*')
-      .order('aired_date', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false })).data ?? [],
+      .order('created_at', { ascending: false })
+      .order('aired_date', { ascending: false, nullsFirst: false })).data ?? [],
   };
 
   const keys = Object.keys(tasks);

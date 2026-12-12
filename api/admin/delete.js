@@ -35,6 +35,9 @@ export default async function handler(req) {
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 
+  // Cached Ask Seán answers may quote the removed material for up to 7 days — drop them.
+  await supabase.from('ask_cache').delete().not('question_hash', 'is', null);
+
   return new Response(JSON.stringify({ ok: true, deleted: count }), {
     status: 200,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
